@@ -1,0 +1,31 @@
+.container {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    transition: opacity 0.2s ease;
+    flex-shrink: 0;
+}
+
+.container.clickable {
+    cursor: pointer;
+}
+
+.container.clickable:hover {
+    opacity: 0.8;
+}
+
+.image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+/* Helper for SVG icons passed as components to ensure they fill the container */
+.container>svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
