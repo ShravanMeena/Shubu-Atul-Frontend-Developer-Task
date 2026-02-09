@@ -1,6 +1,7 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef } from 'react';
 import { Button } from './reusable/Button';
 import styles from './DataTable.module.css';
+import { useClickOutside } from '../hooks/useClickOutside';
 
 interface TableControlsProps {
   searchable?: boolean;
@@ -51,15 +52,7 @@ export const TableControls: React.FC<TableControlsProps> = ({
 }) => {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setConfigOpen(false);
-      }
-    }
-    if (configOpen) document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [configOpen, setConfigOpen]);
+  useClickOutside<HTMLDivElement>(dropdownRef, () => setConfigOpen(false), configOpen);
 
   return (
     <div className={styles.controls}>

@@ -72,7 +72,8 @@ app.get('/api/patients', async (req, res) => {
       $or: [
         { name: { $regex: search, $options: 'i' } },
         { department: { $regex: search, $options: 'i' } },
-        { status: { $regex: search, $options: 'i' } }
+        { status: { $regex: search, $options: 'i' } },
+        { id: { $regex: search, $options: 'i' } }
       ]
     } : {};
 

@@ -1,6 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocalStorage } from '../useLocalStorage';
 import type { Column } from '../../components/types';
+import { useColumnResize } from './useColumnResize';
+import { useColumnReorder } from './useColumnReorder';
 
 export function useTableColumns<T>(initialColumns: Column<T>[]) {
     // Persistent State
@@ -12,11 +14,25 @@ export function useTableColumns<T>(initialColumns: Column<T>[]) {
         'datatable-column-order',
         initialColumns.map(c => c.key)
     );
-    const [columnWidths, setColumnWidths] = useState<Record<string, string | number>>({});
+
+    // Initial resize state (moved to hook)
+    const {
+        columnWidths,
+        setColumnWidths,
+        startResize,
+        resizingRef
+    } = useColumnResize();
+
+    // Reorder state (moved to hook)
+    const {
+        draggedCol,
+        handleDragStart,
+        handleDragOver,
+        handleDragEnd
+    } = useColumnReorder(columnOrder, setColumnOrder);
 
     // UI State
     const [configOpen, setConfigOpen] = useState(false);
-    const [draggedCol, setDraggedCol] = useState<string | null>(null);
 
     // Load / Validate Preferences
     useEffect(() => {
@@ -42,52 +58,6 @@ export function useTableColumns<T>(initialColumns: Column<T>[]) {
     const toggleColumnVisibility = (key: string) => {
         setColumnVisibility(prev => ({ ...prev, [key]: !prev[key] }));
     };
-
-    // Resize Logic
-    const resizingRef = useRef<{ key: string, startX: number, startWidth: number } | null>(null);
-
-    const startResize = (e: React.MouseEvent, key: string, currentWidth: number) => {
-        e.preventDefault();
-        resizingRef.current = { key, startX: e.clientX, startWidth: currentWidth };
-        document.addEventListener('mousemove', handleResizeMove);
-        document.addEventListener('mouseup', handleResizeEnd);
-    };
-
-    const handleResizeMove = (e: MouseEvent) => {
-        if (!resizingRef.current) return;
-        const { key, startX, startWidth } = resizingRef.current;
-        const diff = e.clientX - startX;
-        setColumnWidths(prev => ({ ...prev, [key]: Math.max(50, startWidth + diff) }));
-    };
-
-    const handleResizeEnd = () => {
-        resizingRef.current = null;
-        document.removeEventListener('mousemove', handleResizeMove);
-        document.removeEventListener('mouseup', handleResizeEnd);
-    };
-
-    // Drag & Drop Logic
-    const handleDragStart = (e: React.DragEvent, key: string) => {
-        setDraggedCol(key);
-        e.dataTransfer.effectAllowed = 'move';
-    };
-
-    const handleDragOver = (e: React.DragEvent, targetKey: string) => {
-        e.preventDefault();
-        if (!draggedCol || draggedCol === targetKey) return;
-
-        const newOrder = [...columnOrder];
-        const draggedIdx = newOrder.indexOf(draggedCol);
-        const targetIdx = newOrder.indexOf(targetKey);
-
-        if (draggedIdx > -1 && targetIdx > -1) {
-            newOrder.splice(draggedIdx, 1);
-            newOrder.splice(targetIdx, 0, draggedCol);
-            setColumnOrder(newOrder);
-        }
-    };
-
-    const handleDragEnd = () => setDraggedCol(null);
 
     // Computed
     const visibleColumnsList = columnOrder

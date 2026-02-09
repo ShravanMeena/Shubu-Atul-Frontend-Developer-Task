@@ -1,9 +1,18 @@
-import { useState, useMemo, useEffect } from 'react';
+
+import { useMemo } from 'react';
 import type { Column } from '../components/types';
 import { useTableColumns } from './table/useTableColumns';
 import { useTableSort } from './table/useTableSort';
 import { useTableFilter } from './table/useTableFilter';
 import { useTableSelection } from './table/useTableSelection';
+import { useTablePagination } from './table/useTablePagination';
+import { useTableExport } from './table/useTableExport';
+import { useTableExpansion } from './table/useTableExpansion';
+
+const COLUMN_WIDTH_DEFAULT = 150;
+const SELECTION_WIDTH = 40;
+const EXPANSION_WIDTH = 40;
+const ACTIONS_WIDTH = 100;
 
 interface UseDataTableProps<T> {
     columns: Column<T>[];
@@ -65,11 +74,9 @@ export function useDataTable<T>({
         resizingRef
     } = useTableColumns(initialColumns);
 
-
     // --- 2. Filtering & Search ---
     const {
         internalSearch,
-
         columnFilters,
         setInternalSearch,
         setColumnFilters,
@@ -78,15 +85,13 @@ export function useDataTable<T>({
         filteredData
     } = useTableFilter(data, !!serverSide, initialColumns, onSearch, enableColumnFilter);
 
-
     // --- 3. Sorting ---
     const {
         sortConfig,
-        setSortConfig, // Exposed if needed
+        setSortConfig,
         handleSort,
         sortedData
     } = useTableSort(filteredData, onSort);
-
 
     // --- 4. Selection ---
     const {
@@ -95,76 +100,34 @@ export function useDataTable<T>({
         handleSelectRow
     } = useTableSelection(sortedData, keyField, onSelectionChange);
 
+    // --- 5. Pagination ---
+    const {
+        displayData,
+        jumpPage,
+        setJumpPage,
+        handleJumpPage
+    } = useTablePagination(sortedData, pagination, serverSide);
 
-    // --- 5. Pagination (Slice) ---
-    const displayData = useMemo(() => {
-        // If serverSide is enabled, we assume 'sortedData' (which comes from 'data') is ALREADY the correct page.
-        // So we return it as-is without slicing.
-        if (serverSide || !pagination) return sortedData;
+    // --- 6. Expansion ---
+    const {
+        expandedRows,
+        toggleRowExpansion
+    } = useTableExpansion();
 
-        if (sortedData.length > pagination.pageSize) {
-            const start = (pagination.currentPage - 1) * pagination.pageSize;
-            return sortedData.slice(start, start + pagination.pageSize);
-        }
-        return sortedData;
-    }, [sortedData, pagination, serverSide]);
+    // --- 7. Export ---
+    const {
+        handleExportCSV
+    } = useTableExport(sortedData, visibleColumnsList, enableExport);
 
-
-    // --- 6. Expansion State ---
-    const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-    const toggleRowExpansion = (id: string) => {
-        setExpandedRows(prev => {
-            const next = new Set(prev);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
-            return next;
-        });
-    };
-
-    // --- 7. Jump Page State ---
-    const [jumpPage, setJumpPage] = useState(pagination?.currentPage || 1);
-
-    // Sync Jump Page
-    useEffect(() => {
-        if (pagination) setJumpPage(pagination.currentPage);
-    }, [pagination?.currentPage]);
-
-    const handleJumpPage = () => {
-        if (!pagination) return;
-        const page = Number(jumpPage);
-        const maxPage = Math.ceil(pagination.totalItems / pagination.pageSize);
-        if (page >= 1 && page <= maxPage) pagination.onPageChange(page);
-        else setJumpPage(pagination.currentPage);
-    };
-
-
-    // --- 8. Export Helpers ---
-    const handleExportCSV = () => {
-        if (!enableExport) return;
-        const headers = visibleColumnsList.map(c => c.label).join(',');
-        const rows = sortedData.map(row =>
-            visibleColumnsList.map(c => JSON.stringify((row as Record<string, any>)[c.key])).join(',')
-        );
-        const csvContent = [headers, ...rows].join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', 'export_data.csv');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-    };
-
-    // --- 9. Total Width Calculation ---
+    // --- 8. Total Width Calculation ---
     const totalTableWidth = useMemo(() => {
         const colsWidth = visibleColumnsList.reduce((acc, col) => {
-            const w = columnWidths[col.key] || col.width || 150;
+            const w = columnWidths[col.key] || col.width || COLUMN_WIDTH_DEFAULT;
             return acc + (typeof w === 'number' ? w : parseInt(String(w)));
         }, 0);
-        const selectionWidth = selectable ? 40 : 0;
-        const expansionWidth = renderExpandedRow ? 40 : 0;
-        const actionsWidth = actions ? 100 : 0;
+        const selectionWidth = selectable ? SELECTION_WIDTH : 0;
+        const expansionWidth = renderExpandedRow ? EXPANSION_WIDTH : 0;
+        const actionsWidth = actions ? ACTIONS_WIDTH : 0;
         return colsWidth + selectionWidth + expansionWidth + actionsWidth;
     }, [visibleColumnsList, columnWidths, selectable, renderExpandedRow, actions]);
 
